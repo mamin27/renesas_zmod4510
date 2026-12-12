@@ -41,8 +41,8 @@ That uses the default −300 °C and 50 % RH. `get_data(temperature_celsius_deg,
 `test_script/zmod4510_i2c_test.py` writes `zmod4510.log` in the working directory. On this Raspberry Pi start it with `.venv/bin/python3`. It was not run on the sensor after the edit below.
 
 1. Fifty warm-up samples. Each line is `Warm-up N/50`. Concentrations from these calls are not logged. `sample_counter <= 50` in `src/reimpl/no2_o3.c` is this window.
-2. Ten `NO2_O3_OK` samples. Each line is `1/10` through `10/10` with O3 ppb, NO2 ppb, Fast AQI, and EPA AQI.
-3. One `Average` line: the arithmetic mean of those ten values, same four fields. O3 and NO2 are printed with two decimal places. The AQI means are printed with two decimal places because the mean of integers need not be an integer.
+2. Unbounded `NO2_O3_OK` samples. The script prints every reading with O3 ppb, NO2 ppb, Fast AQI, and EPA AQI until the last five readings differ by at most 5% for every field.
+3. One `Average` line: the arithmetic mean of those last five values, same four fields. O3 and NO2 are printed with two decimal places. The AQI means are printed with two decimal places because the mean of integers need not be an integer.
 
 A sample after warm-up that is not `OK` is logged and the script exits with status 1. It does not print an average of a shorter set. `Ctrl+C` still closes the sensor.
 

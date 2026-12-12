@@ -30,7 +30,7 @@ When an important change lands in the same turn, append one entry to [doc/change
 
 - Every `sensor_init` calls `zmod4xxx_cleaning_run`. The first success on a module blocks for up to one minute and uses the one lifetime cleaning. `ERROR_CLEANING` (-8) means it was already done.
 - `sensor_step` sleeps 6000 ms inside the C call. Do not add another sample delay in Python.
-- Status `1` (`NO2_O3_STABILIZATION`) is warm-up. The sample says not to treat concentrations as valid for at least 50 cycles. `test_script/zmod4510_i2c_test.py` then prints 10 `OK` readings and their mean. See [doc/skills/run-measurement.md](../../../doc/skills/run-measurement.md), section "Test script".
+- Status `1` (`NO2_O3_STABILIZATION`) is warm-up. The sample says not to treat concentrations as valid for at least 50 cycles. `test_script/zmod4510_i2c_test.py` then measures until the last 5 `OK` readings differ by at most 5% and averages those readings. See [doc/skills/run-measurement.md](../../../doc/skills/run-measurement.md), section "Test script".
 - `HAL_HandleError` calls `exit`. A bad read kills a Python interpreter. Init failures return an error code instead.
 - The I2C bus is per machine and comes from `~/.comet/config.yaml` key `i2c.smb`, for both `ZMOD4510` and `sensor_init()` / `no2_o3-example`. Details are in [doc/python-api.md](../../../doc/python-api.md). The slave address programmed by the C API used here is 7-bit `0x33`.
 - On this Raspberry Pi the installed Python package is the `.venv` one (Python 3.13, `src/reimpl`). Run tests with that interpreter. See [doc/skills/python-module-installation.md](../../../doc/skills/python-module-installation.md), section "Install present on this Raspberry Pi".
