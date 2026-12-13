@@ -2,6 +2,12 @@
 
 ZMOD4510_ADDRESS   = 0x33      # 8 bit version
 
+# Test measurement settings
+WARMUP_CYCLES = 50
+STABILITY_WINDOW = 5
+# Percent spread allowed across the latest stable readings.
+STABILITY_TOLERANCE = 3
+
 # Register
 
 TEMP               = 0x00
@@ -40,4 +46,3 @@ HRES_Mask          = 0b11   # rw, humidity measurement resolution 2 bits
 TRES_Mask          = 0b1    # rw, humidity measurement resolution 1 bit
 HEAT_Mask          = 0b1    # rw, heater disabled
 BTST_Mask          = 0b1
-

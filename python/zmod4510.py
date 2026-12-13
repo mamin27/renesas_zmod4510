@@ -5,9 +5,9 @@ import ctypes
 from enum import IntEnum
 from pathlib import Path
 import logging
-import os
 from ecomet_i2c_sensors.i2c import load_comet_yaml
-from zmod4510 import zmod4510_constant
+from . import zmod4510_constant
+from .zmod4510_config import gcc_ver, platform
 
 
 class ZMODStatus(IntEnum):
@@ -42,8 +42,16 @@ class ZMOD4510:
         self.address = address
 
         try:
-            library_path = os.path.join(os.path.dirname(__file__), "lib", "libzmod4510.so")
-            self._lib = ctypes.CDLL(library_path)
+            package_dir = Path(__file__).resolve().parent
+            library_path = (
+                package_dir
+                / "lib"
+                / f"{platform}_{gcc_ver}"
+                / "libzmod4510.so"
+            )
+            if not library_path.is_file():
+                library_path = package_dir / "lib" / "libzmod4510.so"
+            self._lib = ctypes.CDLL(str(library_path))
         except OSError as e:
             self.logger.error(f"Failed to load library: {e}")
             raise

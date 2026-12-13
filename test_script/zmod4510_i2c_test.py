@@ -3,15 +3,25 @@
 import sys
 import logging
 from zmod4510 import zmod4510, ZMODStatus
+from zmod4510.zmod4510_constant import (
+    STABILITY_TOLERANCE,
+    STABILITY_WINDOW,
+    WARMUP_CYCLES,
+)
+from zmod4510.hdc1080 import HDC1080
+
+DEFAULT_TEMPERATURE_C = -300
+DEFAULT_RELATIVE_HUMIDITY = 50
+# Typical HDC1080 accuracy from its datasheet; actual accuracy depends on
+# operating conditions and is not calculated for each reading.
+HDC1080_TEMPERATURE_ACCURACY_C = 0.2
+HDC1080_HUMIDITY_ACCURACY_PERCENT = 2.0
 
 # Vendor sample: concentrations are not valid until 50 measurement cycles
 # have completed. Each get_data() call already waits one sample inside the
 # library (about 6 s). Do not add another delay here.
-WARMUP_CYCLES = 50
 # OK samples taken after warm-up. Stop when the last five readings differ
-# by at most 5 percent, then average those five readings.
-STABILITY_WINDOW = 5
-STABILITY_TOLERANCE = 0.05
+# by at most the configured percentage, then average those readings.
 
 print(sys.version)
 logging.basicConfig(
@@ -26,6 +36,7 @@ logging.basicConfig(
 # Do not pass busnum; that argument is discarded when the file loads.
 sensor = zmod4510.ZMOD4510(log_level=logging.INFO)
 sensor.logger = logging.getLogger("zmod4510.zmod4510")
+ambient_sensor = None
 
 
 def report(message):
@@ -55,26 +66,55 @@ def is_stable(samples):
         if mean == 0:
             if max(values) != 0 or min(values) != 0:
                 return False
-        elif (max(values) - min(values)) / abs(mean) > STABILITY_TOLERANCE:
+        elif (
+            (max(values) - min(values)) / abs(mean)
+            > STABILITY_TOLERANCE / 100.0
+        ):
             return False
     return True
+
+
+def get_data():
+    if ambient_sensor is None:
+        return sensor.get_data(DEFAULT_TEMPERATURE_C, DEFAULT_RELATIVE_HUMIDITY)
+
+    temperature, humidity = ambient_sensor.read()
+    report(
+        f"HDC1080  Temperature: {temperature:.2f} ±"
+        f"{HDC1080_TEMPERATURE_ACCURACY_C:.1f} °C (typ.) | "
+        f"Humidity: {humidity:.2f} ±{HDC1080_HUMIDITY_ACCURACY_PERCENT:.1f} "
+        "%RH (typ.)"
+    )
+    return sensor.get_data(temperature, humidity)
 
 
 exit_code = 1
 try:
     report("Start logging ...")
     report(f"I2C bus {sensor.busnum} from ~/.comet/config.yaml, sensor address 0x33")
+    try:
+        ambient_sensor = HDC1080.detect(sensor.busnum)
+    except ImportError:
+        report("smbus2 is unavailable; cannot check for HDC1080, using existing defaults.")
+    else:
+        if ambient_sensor is None:
+            report(
+                "HDC1080 not detected; using the existing defaults "
+                f"({DEFAULT_TEMPERATURE_C} °C, {DEFAULT_RELATIVE_HUMIDITY} %RH)."
+            )
+        else:
+            report(f"HDC1080 detected at I2C address 0x{ambient_sensor.address:02X}.")
     if not sensor.start():
         raise RuntimeError(f"Failed to start sensor on bus {sensor.busnum}.")
     report(
         f"Sensor started. Warm-up is {WARMUP_CYCLES} samples, "
         f"then readings until the last {STABILITY_WINDOW} differ by at most "
-        f"{STABILITY_TOLERANCE:.0%}, followed by their average."
+        f"{STABILITY_TOLERANCE:.0f}%, followed by their average."
     )
 
     samples = []
     for cycle in range(1, WARMUP_CYCLES + 1):
-        data = sensor.get_data()
+        data = get_data()
         if data.status == ZMODStatus.DAMAGE:
             fail(f"Damaged during warm-up {cycle}/{WARMUP_CYCLES}.")
             break
@@ -87,7 +127,7 @@ try:
         index = 0
         while True:
             index += 1
-            data = sensor.get_data()
+            data = get_data()
             if data.status != ZMODStatus.OK:
                 name = data.status
                 try:
@@ -106,7 +146,7 @@ try:
                 report(
                     f"Stable after {index} readings "
                     f"(last {STABILITY_WINDOW} differ by at most "
-                    f"{STABILITY_TOLERANCE:.0%})."
+                    f"{STABILITY_TOLERANCE:.0f}%)."
                 )
                 break
 
@@ -127,6 +167,8 @@ except KeyboardInterrupt:
 except RuntimeError as exc:
     fail(str(exc))
 finally:
+    if ambient_sensor is not None:
+        ambient_sensor.close()
     sensor.stop()
 
 sys.exit(exit_code)

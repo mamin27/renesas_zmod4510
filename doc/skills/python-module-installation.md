@@ -20,6 +20,16 @@ The native build is restricted to Linux ARM/AArch64 by the project's
 will fail during the native build. Compiler and link details are in
 [../build.md](../build.md).
 
+HDC1080 support in the measurement test script is optional and uses `smbus2`.
+Install it in the same environment to read an HDC1080:
+
+```bash
+python -m pip install smbus2
+```
+
+Without `smbus2`, the script reports that HDC1080 detection is unavailable and
+continues with the default temperature and humidity inputs.
+
 ## Install in a virtual environment
 
 Run these commands from the repository root:
@@ -39,6 +49,12 @@ the active environment. Run the install from the repository root because
 
 ```bash
 python -c "import zmod4510; print(zmod4510.__file__)"
+```
+
+Check that the optional HDC1080 module is installed with the package:
+
+```bash
+python -c "from zmod4510.hdc1080 import HDC1080; print(HDC1080.__module__)"
 ```
 
 To construct the wrapper without opening the sensor:
@@ -62,6 +78,11 @@ The interpreter that received the package is `.venv/bin/python3` (Python 3.13). 
 .venv/lib/python3.13/site-packages/zmod4510/lib/libzmod4510.so
 ```
 
+The HDC1080 driver module is installed alongside the wrapper at
+`.venv/lib/python3.13/site-packages/zmod4510/hdc1080.py`. Its source is
+`python/hdc1080.py`; reinstalling the project after source changes updates the
+installed module.
+
 That file is 76432 bytes, the size recorded for a `USE_REIMPL=ON` build in [../reimplementation.md](../reimplementation.md). The archive build recorded there is 78224 bytes.
 
 Run the test with this interpreter. A `python3` that is not the virtualenv can import an older package:
@@ -72,7 +93,8 @@ source .venv/bin/activate
 python3 test_script/zmod4510_i2c_test.py
 ```
 
-The test was not started after this install.
+The test script has not been run end-to-end on the physical sensor in this
+environment. Probing the available I2C buses did not detect an HDC1080.
 
 ## Notes
 

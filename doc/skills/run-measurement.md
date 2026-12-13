@@ -38,12 +38,16 @@ That uses the default −300 °C and 50 % RH. `get_data(temperature_celsius_deg,
 
 ### Test script
 
-`test_script/zmod4510_i2c_test.py` writes `zmod4510.log` in the working directory. On this Raspberry Pi start it with `.venv/bin/python3`. It was not run on the sensor after the edit below.
+`test_script/zmod4510_i2c_test.py` writes `zmod4510.log` in the working directory. On this Raspberry Pi start it with `.venv/bin/python3`.
+
+At startup the script checks for an HDC1080 at address `0x40` on the same I2C bus as the ZMOD4510. If detected, it reads temperature and relative humidity before each sample and passes both values to `get_data`. The console and log show each reading with HDC1080's typical accuracy annotation: ±0.2 °C for temperature and ±2 % RH for humidity. These are sensor specification values, not per-reading error estimates; actual accuracy depends on operating conditions. If the device is absent or the optional `smbus2` dependency is unavailable, the script uses the existing defaults: on-chip temperature (`-300` sentinel) and `50 % RH`.
 
 1. Fifty warm-up samples. Each line is `Warm-up N/50`. Concentrations from these calls are not logged. `sample_counter <= 50` in `src/reimpl/no2_o3.c` is this window.
-2. Unbounded `NO2_O3_OK` samples. The script prints every reading with O3 ppb, NO2 ppb, Fast AQI, and EPA AQI until the last five readings differ by at most 5% for every field.
+2. Unbounded `NO2_O3_OK` samples. The script prints every reading with O3 ppb, NO2 ppb, Fast AQI, and EPA AQI until the last five readings differ by at most 3% for every field.
 3. One `Average` line: the arithmetic mean of those last five values, same four fields. O3 and NO2 are printed with two decimal places. The AQI means are printed with two decimal places because the mean of integers need not be an integer.
 
 A sample after warm-up that is not `OK` is logged and the script exits with status 1. It does not print an average of a shorter set. `Ctrl+C` still closes the sensor.
 
 `stop()` closes `/dev/i2c-N`. A read path that hits `HAL_HandleError` never reaches `stop()`; the interpreter exits.
+
+The warm-up count, stability window, and percentage tolerance are configured in `python/zmod4510_constant.py`.
